@@ -1,0 +1,222 @@
+        //----------------------------------------------------------------------------------------------------------------------
+        // ClarNToon Custom Properties
+        [Enum(Off, 0, Eco Rotated PCF, 1, High Lite PCSS, 2)] _ClarSoftShadowMode ("Soft Shadow Mode", Int) = 0
+        _ClarSoftShadowRadius ("Soft Shadow Radius", Range(0.0, 10.0)) = 2.6
+        _ClarSoftShadowPenumbra ("Lite PCSS Penumbra", Range(0.0, 2.0)) = 0.7
+        _ClarSoftShadowBias ("Lite PCSS Depth Bias", Range(0.0, 0.05)) = 0.004
+        _ClarCastShadowRecv ("Cast/Self Shadow Receive Strength", Range(0.0, 1.5)) = 0.85
+        _ClarCastShadowTint ("Cast/Self Shadow Color Tint", Color) = (0.58, 0.59, 0.68, 1.0)
+        _ClarCastShadowFaceSoft ("Cast Shadow Face Softening & Edge Guard", Range(0.0, 1.0)) = 0.0
+        _ClarCastShadowFaceWarmth ("Main Cast Shadow Face Warmth", Range(0.0, 1.0)) = 0.0
+        _ClarCastShadowSharpness ("Cast Shadow Anime Clarity (Sigmoid)", Range(0.0, 1.0)) = 0.38
+        _ClarCastShadowEdgeSSS ("Cast Shadow Edge Warm SSS", Range(0.0, 1.5)) = 0.45
+        _ClarCastShadowEdgeColor ("Cast Shadow Edge SSS Color", Color) = (1.0, 0.42, 0.28, 1.0)
+        _ClarCastShadowSatPurify ("Cast Shadow Saturation Purify", Range(0.0, 1.2)) = 0.45
+
+        [lilToggle] _ClarUseSSCS ("Use Screen-Space Contact Shadow", Int) = 0
+        _ClarSSCSLength ("SSCS Ray Length", Range(0.005, 0.25)) = 0.06
+        _ClarSSCSThickness ("SSCS Thickness", Range(0.002, 0.1)) = 0.025
+        _ClarSSCSStrength ("SSCS Strength", Range(0.0, 1.0)) = 0.65
+        _ClarSSCSBias ("SSCS Bias", Range(0.0005, 0.02)) = 0.003
+        _ClarSSCSViewBias ("SSCS Stylized Top-View Mix", Range(0.0, 1.0)) = 0.35
+        _ClarSSCSColor ("SSCS Contact Shadow Tint", Color) = (0.48, 0.46, 0.68, 1.0)
+
+        [lilToggle] _ClarUseSSRim ("Use Screen-Space Rim Light", Int) = 0
+        [lilHDR] _ClarSSRimColor ("SS Rim Color", Color) = (1, 0.98, 0.95, 0.78)
+        _ClarSSRimWidth ("SS Rim Width", Range(0.0, 8.0)) = 2.4
+        _ClarSSRimThreshold ("SS Rim Depth Threshold", Range(0.001, 0.5)) = 0.05
+        _ClarSSRimSoftness ("SS Rim Edge Softness", Range(0.001, 0.5)) = 0.08
+        _ClarSSRimLightDirWeight ("SS Rim Light Direction Weight", Range(0.0, 1.0)) = 0.85
+        _ClarSSRimFresnelMask ("SS Rim Fresnel Mask", Range(0.0, 1.0)) = 0.45
+        _ClarSSRimShadowMask ("SS Rim Shadow Mask", Range(0.0, 1.0)) = 0.35
+        _ClarSSRimEnableLighting ("SS Rim Lighting Influence", Range(0.0, 1.0)) = 0.75
+        [lilToggle] _ClarSSRimFallbackFresnel ("SS Rim Auto Fresnel Fallback", Int) = 1
+
+        [lilToggle] _ClarUseHairShadow ("Cast Hair Shadow on Face (Stencil)", Int) = 0
+        [IntRange] _ClarHairShadowStencilRef ("Face Stencil Ref", Range(1, 255)) = 86
+        _ClarHairShadowColor ("Hair Shadow Tint & Alpha", Color) = (0.76, 0.60, 0.64, 0.66)
+        _ClarHairShadowOffset ("Hair Shadow Offset (LightX, LightY, ManualX, ManualY)", Vector) = (0.011, 0.013, 0.0, 0.0)
+        _ClarHairShadowLightFollow ("Hair Shadow Light Follow", Range(0.0, 1.0)) = 0.88
+        _ClarHairShadowDepthBias ("Hair Shadow Surface Pull (Clip Z)", Range(0.0, 0.025)) = 0.006
+        _ClarHairShadowCutoff ("Hair Shadow Alpha Cutoff", Range(0.001, 0.99)) = 0.05
+        _ClarHairShadowUpClamp ("Hair Shadow Camera-Pitch Anti-Drift", Range(0.0, 1.0)) = 0.65
+
+        //----------------------------------------------------------------------------------------------------------------------
+        // ClarNToon+ Real-Time Global Illumination & Multi-Light Interaction (VRC Light Volumes v3 + ClarGI Live Probe + Geomerics SH)
+        [lilToggle] _ClarUseRealtimeGI ("Enable Realtime GI & Multi-Light Interaction", Int) = 1
+        _ClarWorldLightMatch ("World Lighting Match (0=Stock / 1=True Scene)", Range(0.0, 1.0)) = 0.78
+        [lilToggle] _ClarAdaptiveShadowFill ("Adaptive shadow fill and minimum light", Int) = 0
+        _ClarDayShadowRecovery ("Daylight shadow recovery", Range(0.0, 1.0)) = 0.0
+        _ClarDarkShadowLift ("Dark Shadow Control (-1=Pure Black / +1=Soft Lift)", Range(-1.0, 1.0)) = 0.38
+        _ClarGIStrength ("Realtime GI Bounce Strength", Range(0.0, 2.0)) = 0.85
+        _ClarGIShadowBounce ("Shadow-Side Color Bounce", Range(0.0, 1.5)) = 0.65
+        _ClarGIFaceCleanliness ("Face Skin Anti-Mud Protection", Range(0.0, 1.0)) = 0.55
+        _ClarGIRimCoupling ("Auto-Tint & Aim SS Rim from GI", Range(0.0, 1.0)) = 0.75
+        _ClarGIHairShadowCoupling ("Guide Hair Shadow by Live GI Light", Range(0.0, 1.0)) = 0.60
+
+        // ClarNToon Official MIT LTCGI Real-Time Area Light / Video Screen Integration (Zero-Cost Early-Out When World Has No LTCGI)
+        [lilToggle] _ClarUseLTCGI ("Enable LTCGI Real-Time Area / Video Screen Lights", Int) = 1
+        _ClarLTCGIDiffuseStr ("LTCGI Diffuse Screen Bounce Strength", Range(0.0, 2.0)) = 0.85
+        _ClarLTCGISpecStr ("LTCGI Specular Screen Reflection Strength", Range(0.0, 2.0)) = 0.65
+        _ClarLTCGIRoughness ("LTCGI Specular Roughness", Range(0.04, 0.98)) = 0.38
+        _ClarLTCGIUseMaps ("LTCGI Bind Smoothness/Metallic Maps", Range(0.0, 1.0)) = 0.0
+
+        //----------------------------------------------------------------------------------------------------------------------
+        // ClarNToon+ Fusion Style Suite: Procedural Shadow Ramp, Vertical Height Gradient, Skin Rim SSS & Colored Outline
+        [Enum(Off, 0, Procedural Fusion Ramp, 1, Custom 1D Ramp Texture, 2)] _ClarRampMode ("Fusion Shadow Ramp Mode", Int) = 0
+        [NoScaleOffset] _ClarRampTex ("Custom 1D Ramp Texture (Optional)", 2D) = "white" {}
+        _ClarRampBlend ("Ramp Blend Strength", Range(0.0, 1.0)) = 0.85
+        _ClarRampShift ("Light/Shadow Threshold Shift", Range(-0.5, 0.5)) = 0.0
+        _ClarRampSoftness ("Terminator Softness", Range(0.01, 0.5)) = 0.10
+        _ClarRampContrast ("Shadow Depth / Contrast", Range(0.0, 1.5)) = 0.72
+        _ClarRampShadowSat ("Shadow Saturation Purify", Range(0.0, 1.5)) = 0.55
+        _ClarRampShadowTint ("Shadow Cool/Warm Tint", Color) = (0.64, 0.66, 0.86, 1.0)
+        _ClarRampTermColor ("Terminator Warm Band Color", Color) = (1.0, 0.48, 0.34, 1.0)
+        _ClarRampTermWidth ("Terminator Band Width", Range(0.015, 0.45)) = 0.16
+        _ClarRampTermStrength ("Terminator Band Strength", Range(0.0, 1.5)) = 0.65
+        _ClarRampFaceProtect ("Face Cleanliness Protection", Range(0.0, 1.0)) = 0.0
+        _ClarRampGICoupling ("ClarGI Auto Warm/Cool Ramp Shift", Range(0.0, 1.0)) = 0.55
+
+        [lilToggle] _ClarUseHeightGrad ("Use 3-Stage Vertical Height Gradient", Int) = 0
+        _ClarHeightGradBottom ("Height Gradient Bottom Y (m)", Range(-1.0, 2.0)) = 0.0
+        _ClarHeightGradTop ("Height Gradient Top Y (m)", Range(0.2, 3.0)) = 1.45
+        _ClarHeightGradBottomColor ("Bottom Grounding Tint", Color) = (0.78, 0.80, 0.90, 1.0)
+        _ClarHeightGradTopColor ("Top Focal Lift Tint", Color) = (1.04, 1.02, 1.00, 1.0)
+        _ClarHeightGradStrength ("Height Gradient Strength", Range(0.0, 1.0)) = 0.45
+
+        [lilToggle] _ClarUseSkinRimSSS ("Use Skin 1-NoV Grazing Blush", Int) = 0
+        _ClarSkinRimSSSColor ("Grazing Blush Tint", Color) = (1.0, 0.42, 0.36, 1.0)
+        _ClarSkinRimSSSStrength ("Grazing Blush Strength", Range(0.0, 1.0)) = 0.28
+        _ClarSkinRimSSSPower ("Grazing Edge Width (Power)", Range(1.0, 8.0)) = 3.2
+
+        [lilToggle] _ClarUseColoredOutline ("Use Light-Responsive Colored Outline", Int) = 0
+        _ClarOutlineAlbedoTint ("Auto Albedo Tint Ratio", Range(0.0, 1.0)) = 0.85
+        _ClarOutlineDarken ("Outline Darken Factor", Range(0.05, 1.0)) = 0.42
+        _ClarOutlineSatBoost ("Outline Saturation Purify", Range(0.0, 1.5)) = 0.55
+        _ClarOutlineLightResponse ("Light-Side Brighten / Shadow-Side Deepen", Range(0.0, 1.0)) = 0.65
+        _ClarOutlineLitColor ("Lit-Side Warm Lift Tint", Color) = (1.15, 1.06, 0.98, 1.0)
+        _ClarOutlineShadowColor ("Shadow-Side Deepen Tint", Color) = (0.58, 0.56, 0.72, 1.0)
+        _ClarOutlineDistFade ("Distance Anti-Blob Softening", Range(0.0, 1.0)) = 0.50
+        _ClarOutlineMultiLight ("Outline Punctual Multi-Light Glow", Range(0.0, 1.5)) = 0.75
+        _ClarOutlineMultiLightOffset ("Outline Multi-Light Catch Range", Range(-0.5, 0.8)) = 0.15
+
+        //----------------------------------------------------------------------------------------------------------------------
+        // ClarNToon Hair Kajiya-Kay Angel Ring (View-Locked Crown + Seamless Spherical Neat Zigzag + UV7 Slot) & GGX Specular
+        [lilToggle] _ClarUseHairSpec ("Use Kajiya-Kay Hair Angel Ring", Int) = 0
+        [Enum(Auto Baked UV7 then Smooth, 0, Baked UV7 Spherical Normal, 1, Smooth Flow Only, 2, Mesh Normal Blender Transfer, 3)] _ClarHairNormalSource ("Hair Normal Source", Int) = 0
+        _ClarHairLightFollow ("Light Direction Follow (0=View-Locked Crown)", Range(0.0, 1.0)) = 0.0
+        _ClarHairNormalSmooth ("Virtual Flow Normal Smoothing", Range(0.0, 1.0)) = 0.94
+        _ClarHairTangentRotate ("Hair Ring Phase / Strand Angle", Range(-180.0, 180.0)) = 0.0
+        [lilHDR] _ClarHairSpec1Color ("Primary Ring Color (R)", Color) = (1.0, 0.96, 0.94, 1.0)
+        _ClarHairSpec1Shift ("Primary Ring Shift", Range(-1.0, 1.0)) = 0.04
+        _ClarHairSpec1Width ("Primary Ring Width (Roughness)", Range(0.02, 0.60)) = 0.14
+        _ClarHairSpec1Strength ("Primary Ring Strength", Range(0.0, 3.0)) = 0.88
+        _ClarHairUpperCut ("Upper Hard-Cut Sharpness", Range(0.0, 1.0)) = 0.64
+        _ClarHairUpperCutOffset ("Upper Hard-Cut Position", Range(-0.6, 0.6)) = 0.06
+        [lilHDR] _ClarHairSpec2Color ("Secondary Soft Band Color (TRT)", Color) = (0.72, 0.80, 1.0, 1.0)
+        _ClarHairSpec2Shift ("Secondary Band Shift", Range(-1.0, 1.0)) = -0.14
+        _ClarHairSpec2Width ("Secondary Band Width", Range(0.05, 0.85)) = 0.28
+        _ClarHairSpec2Strength ("Secondary Band Strength", Range(0.0, 2.5)) = 0.42
+        [Enum(Silky Combed Fibers, 0, Spherical Neat Zigzag, 1, UV Strand Zigzag, 2, Custom Shift Texture, 3)] _ClarHairZigzagMode ("Hair Angel Ring Pattern Mode", Int) = 0
+        [NoScaleOffset] _ClarHairShiftTex ("Hair Strand Shift Noise (Optional)", 2D) = "gray" {}
+        [lilToggle] _ClarHairUseShiftTex ("Use Custom Hair Shift Texture (Legacy)", Int) = 0
+        _ClarHairCelSharpness ("Angel Ring Edge Crispness (0=Silky / 1=Cel)", Range(0.0, 1.0)) = 0.48
+        _ClarHairShiftScale ("Hair Fiber / Clump Density", Range(4.0, 64.0)) = 22.0
+        _ClarHairShiftAmp ("Fiber Combing / Tooth Amplitude", Range(0.0, 0.8)) = 0.28
+        _ClarHairUpLight ("Hair Crown Soft Up-Light", Range(0.0, 1.0)) = 0.14
+        _ClarHairShadowClamp ("Shadow-Side Ring Visibility", Range(0.0, 1.0)) = 0.62
+
+        [lilToggle] _ClarUseGGXSpec ("Use Stylized GGX Dispersion Specular", Int) = 0
+        _ClarGGXRoughness ("GGX Roughness", Range(0.04, 0.95)) = 0.28
+        _ClarGGXScale ("Highlight Scale", Range(0.1, 3.0)) = 1.0
+        _ClarGGXFalloff ("Stylized Sharpness (Falloff Power)", Range(0.3, 4.0)) = 1.35
+        _ClarGGXStrength ("Specular Intensity", Range(0.0, 3.0)) = 0.85
+        [lilHDR] _ClarGGXCoreColor ("Specular Core Color", Color) = (1.0, 0.99, 0.97, 1.0)
+        _ClarGGXDispersion ("Edge Color Dispersion / Oil-Film", Range(0.0, 1.5)) = 0.55
+        _ClarGGXHueShift ("Dispersion Hue Shift", Range(0.0, 1.0)) = 0.12
+        _ClarGGXAlbedoTint ("Metallic / Albedo Tint Ratio", Range(0.0, 1.0)) = 0.35
+        _ClarGGXShadowClamp ("Shadow-Side Specular Residual", Range(0.0, 1.0)) = 0.06
+        _ClarGGXUseSmoothMap ("Multiply lilToon Smoothness Map", Range(0.0, 1.0)) = 0.0
+
+        // ClarNToon Restrained Scene IBL Environment Micro-Reflection (Unity SpecCube0/1, zero extra textures)
+        [lilToggle] _ClarUseIBL ("Use Scene IBL Environment Micro-Reflection", Int) = 0
+        _ClarIBLStrength ("IBL Reflection Intensity", Range(0.0, 2.0)) = 0.35
+        _ClarIBLRoughness ("IBL Roughness (Small=Sharp / Large=Soft)", Range(0.04, 0.98)) = 0.42
+        _ClarIBLMetallic ("IBL Metallic Tint (0=Dielectric / 1=Metal)", Range(0.0, 1.0)) = 0.08
+        _ClarIBLUseLilMaps ("Bind lilToon Metallic & Smoothness Maps", Range(0.0, 1.0)) = 0.0
+
+        // ClarNToon Real-Time Multi-Light (Punctual Depth Rim, 4-Vertex-Light Per-Pixel, Falloff Focus, Solid vs Shadowless Translucent)
+        [lilToggle] _ClarUseMultiLight ("Enable Real-Time Multi-Light (Point/Spot Add)", Int) = 1
+        [Enum(Solid Cast Shadow, 0, Shadowless Translucent, 1)] _ClarAddLightMode ("Multi-Light Shading Mode", Int) = 0
+        _ClarAddLightThru ("Back-Lit Subsurface Translucency (0=Pure Shadowless)", Range(0.0, 1.0)) = 0.42
+        _ClarAddLightStrength ("Point/Spot Light Intensity", Range(0.0, 2.0)) = 0.90
+        _ClarAddLightSoftness ("Wrap Softness (0=Anime Toon / 1=Silky Wrap)", Range(0.0, 1.0)) = 0.65
+        _ClarAddLightRim ("Point/Spot Silhouette Rim Intensity", Range(0.0, 1.5)) = 0.55
+        _ClarAddLightRimDepthMix ("Punctual Rim Style (0=Fresnel / 1=Depth Equal-Width)", Range(0.0, 1.0)) = 0.78
+        _ClarAddLightRimWidth ("Punctual Depth Rim Width (px)", Range(0.5, 8.0)) = 2.8
+        _ClarAddLightFalloff ("Distance Falloff Focus (0=Unity / 1=Stage Focus)", Range(0.0, 1.0)) = 0.45
+        [lilToggle] _ClarAddLightVertexPerPixel ("Upgrade 4 Non-Important Lights Per-Pixel (VRChat)", Int) = 1
+        _ClarAddLightLimit ("Multi-Light Soft-Knee Ceiling (Anti-Blowout)", Range(0.2, 2.5)) = 0.95
+        _ClarAddLightFaceSoft ("Face Smooth Wrap Protection", Range(0.0, 1.0)) = 0.65
+        _ClarAddLightShadowStr ("Local Light Cast Shadow Strength", Range(0.0, 1.0)) = 0.88
+        _ClarAddLightSSS ("Local Light Skin Pseudo-SSS", Range(0.0, 1.5)) = 0.0
+        _ClarAddLightSSSColor ("Local Light Pseudo-SSS Tint", Color) = (1.0, 0.34, 0.22, 1.0)
+        _ClarAddLightSpecScale ("Local Light Specular Boost", Range(0.0, 3.0)) = 1.25
+        _ClarBakedProbeBounce ("Baked Light Probe Directional Bounce", Range(0.0, 1.5)) = 0.80
+
+        //----------------------------------------------------------------------------------------------------------------------
+        // ClarNToon Stockings, Sheer Silk & Charlie Sheen Velvet Module
+        [lilToggle] _ClarUseStockings ("Use Stockings / Sheer Silk Module", Int) = 0
+        _ClarStockingsBlend ("Stockings Overall Blend", Range(0.0, 1.0)) = 0.85
+        _ClarStockingsPower ("Denier / Skin-Through Power", Range(0.2, 5.0)) = 1.65
+        _ClarStockingsInsideColor ("Center Sheer Skin-Through Color", Color) = (0.96, 0.80, 0.74, 1.0)
+        _ClarStockingsOutsideColor ("Edge Thick Nylon/Silk Color", Color) = (0.10, 0.09, 0.14, 1.0)
+        _ClarStockingsSpecStr ("Fabric Forward-Scatter Sheen Strength", Range(0.0, 2.0)) = 0.45
+        _ClarStockingsRoughness ("Fabric Sheen Roughness", Range(0.15, 0.90)) = 0.42
+
+        // ClarNToon Fabric & Fur Charlie Sheen Velvet BRDF (Estevez & Kulla, SIGGRAPH 2017 — zero texture!)
+        [lilToggle] _ClarUseFabricSheen ("Use Charlie Sheen Fabric Velvet", Int) = 0
+        _ClarSheenStrength ("Fabric Sheen Velvet Strength", Range(0.0, 2.0)) = 0.42
+        _ClarSheenRoughness ("Fabric Fiber Roughness", Range(0.20, 0.95)) = 0.58
+        [lilHDR] _ClarSheenColor ("Fabric Sheen Tint", Color) = (0.96, 0.97, 1.02, 1.0)
+
+        //----------------------------------------------------------------------------------------------------------------------
+        // ClarNToon Dual-Color Metal MatCap & Cel Top-Layer Specular
+        [lilToggle] _ClarUseMetalMatCap ("Use Dual-Color Metal MatCap", Int) = 0
+        [lilToggle] _ClarMetalUseTex ("Use Custom Metal MatCap Texture (0=Procedural)", Int) = 0
+        [NoScaleOffset] _ClarMetalMatCapTex ("Custom Metal MatCap Texture (Optional)", 2D) = "gray" {}
+        _ClarMetalUseMask ("Mask by lilToon Metallic Map", Range(0.0, 1.0)) = 0.0
+        _ClarMetalStrength ("Metal MatCap Blend Strength", Range(0.0, 1.0)) = 0.85
+        _ClarMetalScale ("Metal Reflection Stretch X", Range(0.3, 2.2)) = 1.0
+        [lilHDR] _ClarMetalLightColor ("Metal Bright Highlight Tint", Color) = (1.18, 1.15, 1.08, 1.0)
+        _ClarMetalDarkColor ("Metal Dark Environment Tint", Color) = (0.22, 0.25, 0.35, 1.0)
+        _ClarMetalShadowColor ("Metal Shadow-Side Multiply Tint", Color) = (0.55, 0.58, 0.74, 1.0)
+        _ClarMetalSpecPow ("Metal Specular Tightness (Power)", Range(2.0, 96.0)) = 24.0
+        _ClarMetalSpecMul ("Metal Specular Intensity", Range(0.0, 3.0)) = 0.95
+        _ClarMetalTopRange ("Top-Layer Cel Cut Threshold", Range(0.10, 0.95)) = 0.55
+        [lilHDR] _ClarMetalTopColor ("Top-Layer Cel Specular Color", Color) = (1.18, 1.15, 1.08, 1.0)
+
+        //----------------------------------------------------------------------------------------------------------------------
+        // ClarNToon Per-Character GT Tonemapping (Highlight Color Protection, OFF by Default)
+        [lilToggle] _ClarProtectHighlights ("Preserve authored highlights and unlit decals", Int) = 0
+        [Enum(Off, 0, Highlight Bloom Guard, 1, Filmic GT Tonemap, 2)] _ClarUseGTTonemap ("Anti-Blowout / Tonemap Mode", Int) = 1
+        _ClarBloomGuardLimit ("Anti-Blowout Highlight Ceiling", Range(0.55, 2.0)) = 0.88
+        _ClarGTStrength ("GT Tonemap Blend Strength", Range(0.0, 1.0)) = 0.75
+        _ClarGTLinearStart ("Linear Preservation Start", Range(0.15, 0.65)) = 0.32
+        _ClarGTContrast ("Midtone Contrast", Range(0.70, 1.45)) = 1.0
+        _ClarGTSatProtect ("Anime Chroma Protection", Range(0.0, 1.0)) = 0.62
+
+    // ClarNToon. Independent, uniform opt-ins. No new keywords or textures.
+        [lilToggle] _ClarUsePorcelainSkin ("Porcelain Skin (Linear)", Int) = 0
+        _ClarSkinMoisture ("Porcelain Shadow Chroma", Range(0.0, 1.0)) = 0
+        _ClarSkinTransmission ("Porcelain Grazing Transmission", Range(0.0, 1.0)) = 0
+        _ClarSkinVelvet ("Porcelain Soft Velvet", Range(0.0, 1.0)) = 0
+        _ClarSkinNormalSmooth ("Porcelain Mesh Normal Blend", Range(0.0, 1.0)) = 0
+        [lilToggle] _ClarAdaptivePenumbra ("World Light Adaptive Penumbra", Int) = 0
+        [Enum(Cloth, 0, Face, 1, Hair, 2)] _ClarPenumbraProfile ("Adaptive Penumbra Profile", Int) = 0
+        [lilToggle] _ClarSSCSStable ("Stable World Light SSCS", Int) = 0
+
+        // world lighting. The floor is a gain on real Unity lights only.
+        [lilToggle] _ClarUnifiedLighting ("Unified World and Local Lighting", Int) = 0
+        _ClarVertexLightFloor ("Minimum Per-Pixel Vertex Light Gain", Range(0.0, 1.0)) = 0
+        _ClarBacklitRecovery ("Indoor Backlit Shadow Recovery", Range(0.0, 1.0)) = 0

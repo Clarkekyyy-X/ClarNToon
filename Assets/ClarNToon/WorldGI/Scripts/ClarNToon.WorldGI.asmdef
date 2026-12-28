@@ -1,0 +1,14 @@
+{
+    "name": "ClarNToon.WorldGI",
+    "rootNamespace": "ClarNToon.WorldGI",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

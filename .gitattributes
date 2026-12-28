@@ -1,0 +1,4 @@
+# Preserve the exact bytes of the embedded distributions.
+"Assets/ClarNToon/Shader/VRC Light Volumes/**" -text
+Assets/ClarNToon/Shader/LTCGI/** -text
+*.unitypackage binary

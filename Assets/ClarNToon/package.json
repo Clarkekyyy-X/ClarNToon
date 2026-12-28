@@ -1,0 +1,24 @@
+{
+  "name": "com.clarntoon.shader",
+  "displayName": "ClarNToon",
+  "version": "1.0.0",
+  "unity": "2022.3",
+  "description": "VRChat anime shading for lilToon on the Built-in Render Pipeline. Includes linear porcelain skin, adaptive world-light shadows, stable contact shadows, unified multi-light and GI, and an avatar material workbench.",
+  "author": {
+    "name": "Clarkeyyy & ClarNToon Contributors"
+  },
+  "dependencies": {},
+  "vpmDependencies": {
+    "jp.lilxyzw.liltoon": ">=2.4.1"
+  },
+  "keywords": [
+    "vrchat",
+    "shader",
+    "toon",
+    "anime",
+    "liltoon",
+    "lightvolumes"
+  ],
+  "license": "Unlicense",
+  "repository": "https://github.com/Clarkekyyy-X/ClarNToon"
+}

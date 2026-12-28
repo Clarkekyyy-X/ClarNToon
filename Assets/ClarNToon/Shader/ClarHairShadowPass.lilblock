@@ -1,0 +1,468 @@
+        // ClarNToon World-Space Light-Driven Stencil Face Hair Cast Shadow Pass
+        // - Perceptually linear wide Yaw/Pitch ramp (sqrt-space tint blend cancels Linear->sRGB flattening -> zero 74->99 cliff!)
+        // - Smooth offset emergence: shadow glides out from beneath bangs as light wraps from side-back to front (no detached pop-in)
+        // - Camera-Upward/Downward Pitch Anti-Drift (_ClarHairShadowUpClamp): looking up tightens vertical offset cleanly
+        // - Multi-Light fallback: automatically follows strongest BRP Vertex Point Light in dark night rooms when Directional Sun is off!
+        // - Pure face-tangent world displacement + clip-space Z-only depth pull (zero forehead Z-clipping, zero side-view drift)
+        Pass
+        {
+            Name "CLARNTOON_HAIR_SHADOW"
+            Tags {"LightMode" = "ForwardBase"}
+
+            Stencil
+            {
+                Ref [_ClarHairShadowStencilRef]
+                Comp Equal
+                Pass DecrSat
+            }
+            Cull Off
+            ZWrite Off
+            ZTest LEqual
+            Offset -2, -2
+            Blend DstColor Zero
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex clarVertHairShadow
+            #pragma fragment clarFragHairShadow
+            #pragma multi_compile_fwdbase
+            #pragma skip_variants LIGHTMAP_ON DYNAMICLIGHTMAP_ON DIRLIGHTMAP_COMBINED LIGHTMAP_SHADOW_MIXING SHADOWS_SHADOWMASK SHADOWS_SCREEN
+            #pragma multi_compile_instancing
+            #include "UnityCG.cginc"
+            #include "UnityLightingCommon.cginc"
+
+            sampler2D _MainTex;
+            float4 _MainTex_ST;
+            float4 _Color;
+            float4 _MainTex_ScrollRotate;
+            sampler2D _AlphaMask;
+            float4 _AlphaMask_ST;
+            float _AlphaMaskMode;
+            float _AlphaMaskScale;
+            float _AlphaMaskValue;
+            sampler2D _DissolveMask;
+            float4 _DissolveMask_ST;
+            float4 _DissolveParams;
+            float4 _DissolvePos;
+            sampler2D _DissolveNoiseMask;
+            float4 _DissolveNoiseMask_ST;
+            float4 _DissolveNoiseMask_ScrollRotate;
+            float _DissolveNoiseStrength;
+            float _Invisible;
+            float _AsUnlit;
+            uniform uint _UdonForceSceneLighting;
+            float _MonochromeLighting;
+
+            float _IDMaskFrom, _IDMaskIsBitmap, _IDMaskControlsDissolve;
+            float _IDMask1, _IDMask2, _IDMask3, _IDMask4, _IDMask5, _IDMask6, _IDMask7, _IDMask8;
+            float _IDMaskPrior1, _IDMaskPrior2, _IDMaskPrior3, _IDMaskPrior4;
+            float _IDMaskPrior5, _IDMaskPrior6, _IDMaskPrior7, _IDMaskPrior8;
+            float _IDMaskIndex1, _IDMaskIndex2, _IDMaskIndex3, _IDMaskIndex4;
+            float _IDMaskIndex5, _IDMaskIndex6, _IDMaskIndex7, _IDMaskIndex8;
+            float _UDIMDiscardCompile, _UDIMDiscardMode, _UDIMDiscardUV;
+            float _UDIMDiscardRow0_0, _UDIMDiscardRow0_1, _UDIMDiscardRow0_2, _UDIMDiscardRow0_3;
+            float _UDIMDiscardRow1_0, _UDIMDiscardRow1_1, _UDIMDiscardRow1_2, _UDIMDiscardRow1_3;
+            float _UDIMDiscardRow2_0, _UDIMDiscardRow2_1, _UDIMDiscardRow2_2, _UDIMDiscardRow2_3;
+            float _UDIMDiscardRow3_0, _UDIMDiscardRow3_1, _UDIMDiscardRow3_2, _UDIMDiscardRow3_3;
+
+            float _ClarHairShadowStencilRef;
+            float _ClarUseHairShadow;
+            float _ClarHairShadowUpClamp;
+            float4 _ClarHairShadowColor;
+            float4 _ClarHairShadowOffset;
+            float _ClarHairShadowLightFollow;
+            float _ClarHairShadowDepthBias;
+            float _ClarHairShadowCutoff;
+            float _ClarUseRealtimeGI;
+            float _ClarGIHairShadowCoupling;
+
+            // Optional ClarGI Live Probe globals (VRChat Udon-legal _Udon prefix)
+            uniform float  _UdonClarGI_Enabled;
+            uniform float  _UdonClarGI_UseTex;
+            uniform float  _UdonClarGI_ProbeBlend;
+            uniform float4 _UdonClarGI_ProbeCenter;
+            uniform float4 _UdonClarGI_SHAr;
+            uniform float4 _UdonClarGI_SHAg;
+            uniform float4 _UdonClarGI_SHAb;
+            Texture2D<float4> _UdonClarGI_SH_Tex;
+            SamplerState sampler_UdonClarGI_SH_Tex;
+
+            struct clarHairAppdata
+            {
+                float4 vertex : POSITION;
+                float2 uv : TEXCOORD0;
+                float2 uv1 : TEXCOORD1;
+                float2 uv2 : TEXCOORD2;
+                float2 uv3 : TEXCOORD3;
+                float uv4 : TEXCOORD4;
+                float uv5 : TEXCOORD5;
+                float uv6 : TEXCOORD6;
+                float uv7 : TEXCOORD7;
+                uint vertexID : SV_VertexID;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct clarHairV2F
+            {
+                float4 pos : SV_POSITION;
+                float2 uvRaw : TEXCOORD0;
+                float lightVis : TEXCOORD1;
+                float3 posOS : TEXCOORD2;
+                float3 maskData : TEXCOORD3; // UDIM UV, dissolve flags
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            bool clarHairIsFinite3(float3 v)
+            {
+                return ((asuint(v.x) & 0x7F800000u) != 0x7F800000u) &&
+                       ((asuint(v.y) & 0x7F800000u) != 0x7F800000u) &&
+                       ((asuint(v.z) & 0x7F800000u) != 0x7F800000u);
+            }
+
+            float3 clarHairSafeNormalize(float3 v, float3 fallback)
+            {
+                float lenSq = dot(v, v);
+                return (lenSq > 1e-8 && lenSq <= 3.402823466e+38) ? (v * rsqrt(max(lenSq, 1e-8))) : fallback;
+            }
+
+            bool clarHairDiscardTile(float2 uv)
+            {
+                if (any(uv < 0.0) || any(uv >= 4.0)) return false;
+                float4 row = uv.y < 1.0 ? float4(_UDIMDiscardRow0_0, _UDIMDiscardRow0_1, _UDIMDiscardRow0_2, _UDIMDiscardRow0_3)
+                           : uv.y < 2.0 ? float4(_UDIMDiscardRow1_0, _UDIMDiscardRow1_1, _UDIMDiscardRow1_2, _UDIMDiscardRow1_3)
+                           : uv.y < 3.0 ? float4(_UDIMDiscardRow2_0, _UDIMDiscardRow2_1, _UDIMDiscardRow2_2, _UDIMDiscardRow2_3)
+                                        : float4(_UDIMDiscardRow3_0, _UDIMDiscardRow3_1, _UDIMDiscardRow3_2, _UDIMDiscardRow3_3);
+                float tile = uv.x < 1.0 ? row.x : uv.x < 2.0 ? row.y : uv.x < 3.0 ? row.z : row.w;
+                return tile > 0.001;
+            }
+
+            bool clarHairMaskedID(uint id, float4 lo, float4 hi)
+            {
+                if (_IDMaskIsBitmap > 0.5)
+                {
+                    uint bits = (uint)(dot(round(lo), float4(1,2,4,8)) + dot(round(hi), float4(16,32,64,128)));
+                    return id != 0 && (id & bits) == id;
+                }
+                int4 a = int4(_IDMaskIndex1, _IDMaskIndex2, _IDMaskIndex3, _IDMaskIndex4);
+                int4 b = int4(_IDMaskIndex5, _IDMaskIndex6, _IDMaskIndex7, _IDMaskIndex8);
+                int key = (int)id;
+                float4 m0 = (key >= a) * (key < int4(a.yzw, b.x));
+                float4 m1 = (key >= b) * float4(key < b.y, key < b.z, key < b.w, 1);
+                return dot(lo, m0) + dot(hi, m1) != 0;
+            }
+
+            clarHairV2F clarVertHairShadow(clarHairAppdata v)
+            {
+                clarHairV2F o;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_INITIALIZE_OUTPUT(clarHairV2F, o);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+
+                if (_ClarUseHairShadow < 0.5 || _ClarHairShadowStencilRef < 0.5 || _Invisible > 0.5)
+                {
+                    o.pos = float4(0.0, 0.0, 0.0, 0.0);
+                    o.uvRaw = float2(0.0, 0.0);
+                    o.lightVis = 0.0;
+                    return o;
+                }
+
+                o.maskData.z = 1.0;
+                if (_UDIMDiscardCompile > 0.5)
+                {
+                    o.maskData.xy = _UDIMDiscardUV < 0.5 ? v.uv : _UDIMDiscardUV < 1.5 ? v.uv1 :
+                                    _UDIMDiscardUV < 2.5 ? v.uv2 : v.uv3;
+                    if (_UDIMDiscardMode < 0.5 && clarHairDiscardTile(o.maskData.xy))
+                    {
+                        o.pos = asfloat(0x7fc00000u).xxxx;
+                        return o;
+                    }
+                }
+                float4 lo = float4(_IDMask1, _IDMask2, _IDMask3, _IDMask4);
+                float4 hi = float4(_IDMask5, _IDMask6, _IDMask7, _IDMask8);
+                if (any(lo) || any(hi) || _IDMaskControlsDissolve > 0.5)
+                {
+                    // D3D11 vertex inputs require statically addressed semantics.
+                    uint id = v.vertexID;
+                    switch ((int)_IDMaskFrom)
+                    {
+                        case 0: id = (uint)v.uv.x;  break;
+                        case 1: id = (uint)v.uv1.x; break;
+                        case 2: id = (uint)v.uv2.x; break;
+                        case 3: id = (uint)v.uv3.x; break;
+                        case 4: id = (uint)v.uv4;   break;
+                        case 5: id = (uint)v.uv5;   break;
+                        case 6: id = (uint)v.uv6;   break;
+                        case 7: id = (uint)v.uv7;   break;
+                    }
+                    bool hidden = clarHairMaskedID(id, lo, hi);
+                    if (_IDMaskControlsDissolve > 0.5)
+                    {
+                        bool prior = clarHairMaskedID(id, float4(_IDMaskPrior1, _IDMaskPrior2, _IDMaskPrior3, _IDMaskPrior4),
+                                                        float4(_IDMaskPrior5, _IDMaskPrior6, _IDMaskPrior7, _IDMaskPrior8));
+                        o.maskData.z = hidden == prior ? 0.0 : (prior ? 3.0 : 1.0);
+                        hidden = hidden && prior;
+                    }
+                    if (hidden)
+                    {
+                        o.pos = asfloat(0x7fc00000u).xxxx;
+                        return o;
+                    }
+                }
+
+                float3 posWS = mul(unity_ObjectToWorld, v.vertex).xyz;
+
+                // Orthonormal character world-space basis (+Z face forward, +Y up) -> 100% camera-independent & zero-scale safe
+                float3 charFwdWS   = clarHairSafeNormalize(mul((float3x3)unity_ObjectToWorld, float3(0.0, 0.0, 1.0)), float3(0.0, 0.0, 1.0));
+                float3 charUpRaw   = clarHairSafeNormalize(mul((float3x3)unity_ObjectToWorld, float3(0.0, 1.0, 0.0)), float3(0.0, 1.0, 0.0));
+                float3 charRightWS = clarHairSafeNormalize(cross(charUpRaw, charFwdWS), float3(1.0, 0.0, 0.0));
+                float3 charUpWS    = clarHairSafeNormalize(cross(charFwdWS, charRightWS), float3(0.0, 1.0, 0.0));
+                float3 charViewerRightWS = -charRightWS;
+
+                float3 rawDirWS = UnityWorldSpaceLightDir(posWS);
+                float lightLen = length(rawDirWS);
+                float3 dirSunCol = clarHairIsFinite3(_LightColor0.rgb) ? max(_LightColor0.rgb, 0.0) : float3(0.0, 0.0, 0.0);
+                float dirSunLum = dot(dirSunCol, float3(0.2126, 0.7152, 0.0722));
+                bool hasDirVector = (lightLen > 0.001 && lightLen <= 3.402823466e+38);
+                bool hasDirLight = hasDirVector && (dirSunLum > 0.025);
+                float3 lightWS = hasDirLight ? (rawDirWS / max(lightLen, 0.001)) : 0.0;
+
+                // Multi-Light Handoff in dim/night rooms:
+                // Even when a 0-intensity or faint Directional Light exists in the scene, smoothly hand off bangs shadow
+                // direction to the strongest nearby Point Light whenever local point-light illumination dominates!
+                #if defined(VERTEXLIGHT_ON)
+                {
+                    float4 toX = unity_4LightPosX0 - posWS.x;
+                    float4 toY = unity_4LightPosY0 - posWS.y;
+                    float4 toZ = unity_4LightPosZ0 - posWS.z;
+                    float4 dSq = max(toX * toX + toY * toY + toZ * toZ, 1e-5);
+                    float4 scaled = dSq * max(unity_4LightAtten0, 0.0);
+                    float4 att = saturate(saturate((25.0 - scaled) * 0.111375) / (0.987725 + scaled));
+                    float4 sc = att * float4(
+                        dot(unity_LightColor[0].rgb, float3(0.299, 0.587, 0.114)),
+                        dot(unity_LightColor[1].rgb, float3(0.299, 0.587, 0.114)),
+                        dot(unity_LightColor[2].rgb, float3(0.299, 0.587, 0.114)),
+                        dot(unity_LightColor[3].rgb, float3(0.299, 0.587, 0.114))
+                    );
+                    float bestS = sc.x;
+                    float3 bestV = float3(toX.x, toY.x, toZ.x);
+                    if (sc.y > bestS) { bestS = sc.y; bestV = float3(toX.y, toY.y, toZ.y); }
+                    if (sc.z > bestS) { bestS = sc.z; bestV = float3(toX.z, toY.z, toZ.z); }
+                    if (sc.w > bestS) { bestS = sc.w; bestV = float3(toX.w, toY.w, toZ.w); }
+                    if (bestS > 0.02 && bestS <= 3.402823466e+38 && dot(bestV, bestV) > 1e-8 && (!hasDirLight || bestS > dirSunLum * 0.65))
+                    {
+                        float3 ptDir = clarHairSafeNormalize(bestV, lightWS);
+                        float ptMix = hasDirLight ? saturate(bestS / max(bestS + dirSunLum * 1.15, 1e-4)) : 1.0;
+                        lightWS = clarHairSafeNormalize(lerp(lightWS, ptDir, ptMix), ptDir);
+                        hasDirLight = true;
+                    }
+                }
+                #endif
+
+                // Baked SH9 Probe fallback when neither Directional Sun nor Point Lights are active
+                if (!hasDirLight)
+                {
+                    float3 shDir = unity_SHAr.xyz * 0.299 + unity_SHAg.xyz * 0.587 + unity_SHAb.xyz * 0.114;
+                    float shLen = length(shDir);
+                    if (clarHairIsFinite3(shDir) && shLen > 0.035)
+                    {
+                        lightWS = clarHairSafeNormalize(shDir, 0.0);
+                        hasDirLight = true;
+                    }
+                }
+
+                // Real-Time GI Dominant Light Coupling
+                if (_ClarUseRealtimeGI > 0.5 && _ClarGIHairShadowCoupling > 0.001 && _UdonClarGI_Enabled > 0.5)
+                {
+                    float distMask = saturate(_UdonClarGI_ProbeBlend);
+                    if (distMask > 0.001 && _UdonClarGI_ProbeCenter.w > 0.0001)
+                    {
+                        distMask *= smoothstep(1.0, 0.25, length(posWS - _UdonClarGI_ProbeCenter.xyz) * _UdonClarGI_ProbeCenter.w);
+                    }
+                    if (distMask > 0.001)
+                    {
+                        float3 pL1r = _UdonClarGI_SHAr.xyz;
+                        float3 pL1g = _UdonClarGI_SHAg.xyz;
+                        float3 pL1b = _UdonClarGI_SHAb.xyz;
+                        if (_UdonClarGI_UseTex > 0.5)
+                        {
+                            pL1r = _UdonClarGI_SH_Tex.SampleLevel(sampler_UdonClarGI_SH_Tex, float2(0.375, 0.5), 0).xyz;
+                            pL1g = _UdonClarGI_SH_Tex.SampleLevel(sampler_UdonClarGI_SH_Tex, float2(0.625, 0.5), 0).xyz;
+                            pL1b = _UdonClarGI_SH_Tex.SampleLevel(sampler_UdonClarGI_SH_Tex, float2(0.875, 0.5), 0).xyz;
+                        }
+                        if (clarHairIsFinite3(pL1r) && clarHairIsFinite3(pL1g) && clarHairIsFinite3(pL1b))
+                        {
+                            float3 giDir = pL1r * 0.299 + pL1g * 0.587 + pL1b * 0.114;
+                            float giLen = length(giDir);
+                            if (giLen > 0.04 && giLen <= 3.402823466e+38)
+                            {
+                                float3 giDirN = giDir / max(giLen, 0.04);
+                                float sunDimBoost = hasDirLight ? 0.72 : 1.0;
+                                float w = saturate(giLen * 2.2) * _ClarGIHairShadowCoupling * distMask * sunDimBoost;
+                                lightWS = clarHairSafeNormalize(lerp(lightWS, giDirN, w), giDirN);
+                                hasDirLight = true;
+                            }
+                        }
+                    }
+                }
+
+                float3 foreheadN = clarHairSafeNormalize(charFwdWS * 0.94 + charUpWS * 0.34, charFwdWS);
+                float faceSunDot = dot(foreheadN, lightWS);
+                float lUp = dot(lightWS, charUpWS);
+
+                float tFront = saturate((faceSunDot + 0.30) / 1.05);
+                float tOverhead = saturate((lUp - 0.86) / 0.13);
+                float frontVis = max(tFront, tOverhead * 0.90);
+                float aboveHorizonVis = saturate((lUp + 0.10) / 0.34);
+                float rawLightVis = frontVis * aboveHorizonVis;
+
+                float followFadeWeight = smoothstep(0.05, 0.45, _ClarHairShadowLightFollow);
+                float lightVis = hasDirLight ? lerp(1.0, rawLightVis, followFadeWeight) : 0.0;
+
+                if (lightVis <= 0.0002)
+                {
+                    o.pos = float4(0.0, 0.0, 0.0, 0.0);
+                    o.uvRaw = float2(0.0, 0.0);
+                    o.lightVis = 0.0;
+                    return o;
+                }
+
+                float lightViewerRight = dot(-lightWS, charViewerRightWS);
+                float lightDown = -lerp(0.18, 1.0, saturate(lUp));
+
+                float emergeX = lerp(1.0, lerp(0.22, 1.0, lightVis), followFadeWeight);
+                float emergeY = lerp(1.0, lerp(0.45, 1.0, lightVis), followFadeWeight);
+
+                // Camera Elevation Anti-Drift:
+                // Tightens vertical bangs shadow offset smoothly under steep upward/downward camera angles so shadows never drift over eyes!
+                float3 camFromHairWS = clarHairSafeNormalize(_WorldSpaceCameraPos.xyz - posWS, charFwdWS);
+                float camPitch = dot(camFromHairWS, charUpWS);
+                float upAngleDamp   = smoothstep(-0.08, -0.78, camPitch); // Low camera looking UP at face
+                float downAngleDamp = smoothstep(0.22, 0.88, camPitch);   // High camera looking DOWN at face
+                float pitchTighten  = lerp(1.0, 0.32, saturate(max(upAngleDamp, downAngleDamp * 0.85)) * saturate(_ClarHairShadowUpClamp));
+
+                float dynX = lerp(0.0, lightViewerRight * emergeX, _ClarHairShadowLightFollow) * _ClarHairShadowOffset.x;
+                float dynY = lerp(-0.65, lightDown * emergeY, _ClarHairShadowLightFollow) * _ClarHairShadowOffset.y * pitchTighten;
+
+                float totalX = dynX + _ClarHairShadowOffset.z;
+                float totalY = dynY + _ClarHairShadowOffset.w * lerp(1.0, pitchTighten, 0.5);
+
+                posWS += charViewerRightWS * totalX + charUpWS * totalY;
+
+                float4 clipPos = UnityWorldToClipPos(posWS);
+                float3 posVS = mul(UNITY_MATRIX_V, float4(posWS, 1.0)).xyz;
+                float depthPull = min(_ClarHairShadowDepthBias + abs(totalX) * 0.30, 0.028);
+                float nearZ = -_ProjectionParams.y - 0.0005;
+                if (posVS.z < nearZ && depthPull > 1e-5)
+                {
+                    float3 biasedVS = float3(posVS.x, posVS.y, min(posVS.z + depthPull, nearZ));
+                    float4 biasedClip = mul(UNITY_MATRIX_P, float4(biasedVS, 1.0));
+                    clipPos.z = (biasedClip.z / max(abs(biasedClip.w), 1e-5)) * clipPos.w;
+                }
+
+                o.pos = clipPos;
+                o.uvRaw = v.uv;
+                o.lightVis = lightVis;
+                o.posOS = v.vertex.xyz;
+                return o;
+            }
+
+            // Matches stock lilToon lilCalcDissolveWithNoise (Modes 1=Mask, 2=UV, 3=Position) so hair dissolved away
+            // by wardrobe/hair-swap animations NEVER leaves ghost bang shadows or decrements face Stencil!
+            float clarHairEvalDissolveMask(float2 uvRaw, float3 posOS)
+            {
+                float mode  = round(_DissolveParams.x);
+                if (mode < 0.5) return 1.0;
+
+                float shape = round(_DissolveParams.y);
+                float border = _DissolveParams.z;
+
+                float2 noiseUV = uvRaw * _DissolveNoiseMask_ST.xy + _DissolveNoiseMask_ST.zw + frac(_DissolveNoiseMask_ScrollRotate.xy * _Time.y);
+                float noise = (tex2D(_DissolveNoiseMask, noiseUV).r - 0.5) * _DissolveNoiseStrength;
+
+                float metric = 1.0;
+                if (mode < 1.5)
+                {
+                    float2 maskUV = uvRaw * _DissolveMask_ST.xy + _DissolveMask_ST.zw;
+                    metric = tex2D(_DissolveMask, maskUV).r + noise;
+                }
+                else if (mode < 2.5)
+                {
+                    if (shape > 0.5)
+                    {
+                        float len2Sq = dot(_DissolvePos.xy, _DissolvePos.xy);
+                        float2 dir2 = (len2Sq > 1e-8) ? (_DissolvePos.xy * rsqrt(max(len2Sq, 1e-8))) : float2(1.0, 0.0);
+                        metric = dot(uvRaw, dir2) + noise;
+                    }
+                    else
+                    {
+                        metric = distance(uvRaw, _DissolvePos.xy) + noise;
+                    }
+                }
+                else
+                {
+                    if (shape > 0.5)
+                    {
+                        float3 dir3 = clarHairSafeNormalize(_DissolvePos.xyz, float3(0.0, 1.0, 0.0));
+                        metric = dot(posOS, dir3) + noise;
+                    }
+                    else
+                    {
+                        metric = distance(posOS, _DissolvePos.xyz) + noise;
+                    }
+                }
+
+                return (metric > border) ? 1.0 : 0.0;
+            }
+
+            float2 clarHairCalcMainUV(float2 uv, float4 st, float4 sr)
+            {
+                float2 outuv = uv * st.xy + st.zw;
+                float angle = sr.z + sr.w * _Time.y;
+                if (abs(angle) > 1e-5)
+                {
+                    float s, c;
+                    sincos(angle, s, c);
+                    float2 centered = outuv - 0.5;
+                    outuv = float2(centered.x * c - centered.y * s, centered.x * s + centered.y * c) + 0.5;
+                }
+                outuv += frac(sr.xy * _Time.y);
+                return outuv;
+            }
+
+            fixed4 clarFragHairShadow(clarHairV2F i) : SV_Target
+            {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                if (_UDIMDiscardCompile > 0.5 && _UDIMDiscardMode > 0.5 && clarHairDiscardTile(i.maskData.xy)) discard;
+                float2 uvMain = clarHairCalcMainUV(i.uvRaw, _MainTex_ST, _MainTex_ScrollRotate);
+                float alpha = tex2D(_MainTex, uvMain).a * _Color.a;
+                if (_AlphaMaskMode > 0.5)
+                {
+                    float maskVal = saturate(tex2D(_AlphaMask, uvMain * _AlphaMask_ST.xy + _AlphaMask_ST.zw).r * _AlphaMaskScale + _AlphaMaskValue);
+                    if (_AlphaMaskMode < 1.5)      alpha = maskVal;
+                    else if (_AlphaMaskMode < 2.5) alpha *= maskVal;
+                    else if (_AlphaMaskMode < 3.5) alpha = saturate(alpha + maskVal);
+                    else                           alpha = saturate(alpha - maskVal);
+                }
+                uint flags = (uint)round(i.maskData.z);
+                if ((flags & 1u) != 0)
+                {
+                    float visible = clarHairEvalDissolveMask(i.uvRaw, i.posOS);
+                    alpha *= (flags & 2u) != 0 ? 1.0 - visible : visible;
+                }
+                clip(alpha - _ClarHairShadowCutoff);
+                float alphaOpacity = saturate(alpha);
+                float strength = saturate(_ClarHairShadowColor.a * alphaOpacity * i.lightVis * (_UdonForceSceneLighting != 0u ? 1.0 : 1.0 - saturate(_AsUnlit)));
+                float3 shadTint = _ClarHairShadowColor.rgb;
+                float shadLuma = dot(shadTint, float3(0.2126, 0.7152, 0.0722));
+                shadTint = lerp(shadTint, float3(shadLuma, shadLuma, shadLuma), saturate(_MonochromeLighting));
+                #if defined(UNITY_COLORSPACE_GAMMA)
+                    float3 mulColor = lerp(float3(1.0, 1.0, 1.0), shadTint, strength);
+                #else
+                    float3 sqrtTint = sqrt(max(shadTint, float3(1e-4, 1e-4, 1e-4)));
+                    float3 sqrtMul = lerp(float3(1.0, 1.0, 1.0), sqrtTint, strength);
+                    float3 mulColor = sqrtMul * sqrtMul;
+                #endif
+                return fixed4(mulColor, 1.0);
+            }
+            ENDHLSL
+        }
